@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'WebAPK-Studio-v0.1-kaynak.zip'
+      - 'WebAPK-Studio-v0.2-kaynak.zip'
       - '.github/workflows/build.yml'
 permissions:
   contents: read
@@ -23,7 +23,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: unzip -q WebAPK-Studio-v0.1-kaynak.zip
+      - run: unzip -q WebAPK-Studio-v0.2-kaynak.zip
       - name: Sablonu derle
         working-directory: WebAPK-Studio
         run: gradle :template:assembleRelease --no-daemon
@@ -89,10 +89,10 @@ jobs:
       - name: APK imzasini dogrula
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose WebAPK-Studio/builder/build/outputs/apk/debug/builder-debug.apk
-          cp WebAPK-Studio/builder/build/outputs/apk/debug/builder-debug.apk WebAPK-Studio-v0.1.1.apk
+          cp WebAPK-Studio/builder/build/outputs/apk/debug/builder-debug.apk WebAPK-Studio-v0.2.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: WebAPK-Studio-v0.1.1-APK
-          path: WebAPK-Studio-v0.1.1.apk
+          name: WebAPK-Studio-v0.2-APK
+          path: WebAPK-Studio-v0.2.apk
           if-no-files-found: error
           retention-days: 7
