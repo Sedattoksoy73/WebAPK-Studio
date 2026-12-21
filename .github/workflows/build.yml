@@ -1,0 +1,98 @@
+name: WebAPK Studio APK Derle
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'WebAPK-Studio-v0.1-kaynak.zip'
+      - '.github/workflows/build.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: unzip -q WebAPK-Studio-v0.1-kaynak.zip
+      - name: Sablonu derle
+        working-directory: WebAPK-Studio
+        run: gradle :template:assembleRelease --no-daemon
+      - name: Ikon yolunu duzelt
+        working-directory: WebAPK-Studio
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import subprocess, os, re
+          shell, = Path('template/build/outputs/apk/release').glob('*-unsigned.apk')
+          tool = Path(os.environ['ANDROID_HOME']) / 'build-tools/35.0.0/aapt2'
+          badging = subprocess.check_output([str(tool), 'dump', 'badging', str(shell)], text=True)
+          icons = set(re.findall(r"^application-icon-\d+:'([^']+)'", badging, re.M))
+          with ZipFile(shell) as z:
+              assert {'AndroidManifest.xml', 'resources.arsc', 'classes.dex'} <= set(z.namelist())
+              assert len(icons) == 1, f'Unexpected icons: {icons}'
+              icon = icons.pop()
+              assert icon in z.namelist() and icon.endswith('.png'), icon
+          p = Path('builder/src/main/java/com/webapk/studio/ApkEngine.java')
+          s = p.read_text()
+          old = 'n.startsWith("res/")&&n.endsWith("/icon.png")'
+          assert s.count(old) == 1
+          p.write_text(s.replace(old, 'n.equals("' + icon + '")'))
+          print('Verified template icon:', icon)
+          PY
+      - name: APK derle
+        working-directory: WebAPK-Studio
+        run: gradle :builder:assembleDebug --stacktrace --no-daemon
+      - name: Gercek APK uretim testi
+        working-directory: WebAPK-Studio
+        run: |
+          unzip -p builder/build/outputs/apk/debug/builder-debug.apk assets/shell.apk > /tmp/shell.apk
+          test -s /tmp/shell.apk
+          JAR=$(find "$HOME/.gradle/caches/modules-2/files-2.1/com.android.tools.build/apksig/8.7.3" -name 'apksig-8.7.3.jar' -print -quit)
+          test -f "$JAR"
+          mkdir -p /tmp/webapk-test
+          cat > /tmp/BuildTest.java <<'JAVA'
+          package com.webapk.studio;
+          import java.io.*;
+          import java.nio.file.*;
+          import java.util.*;
+          public class BuildTest {
+            public static void main(String[] args) throws Exception {
+              File dir = Files.createTempDirectory("webapk-ci").toFile();
+              byte[] icon = Files.readAllBytes(Path.of("template/src/main/res/drawable-nodpi/icon.png"));
+              for (boolean custom : new boolean[]{false,true}) {
+                try(InputStream in = new FileInputStream("/tmp/shell.apk")) {
+                  File apk = ApkEngine.build(dir,in,Map.of("index.html","<h1>Test</h1>".getBytes()),new Properties(),"com.webapk.test","Test","1.0",1,custom?icon:null,new File(dir,"test.p12"),"test-password".toCharArray());
+                  Files.copy(apk.toPath(),Path.of("/tmp/test-"+custom+".apk"),StandardCopyOption.REPLACE_EXISTING);
+                }
+              }
+            }
+          }
+          JAVA
+          SRC=builder/src/main/java/com/webapk/studio
+          javac -cp "$JAR" -d /tmp/webapk-test "$SRC/ApkEngine.java" "$SRC/BinaryAndroid.java" "$SRC/LocalKey.java" /tmp/BuildTest.java
+          java -cp "/tmp/webapk-test:$JAR" com.webapk.studio.BuildTest
+          for apk in /tmp/test-*.apk; do
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+            "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$apk"
+          done
+      - name: APK imzasini dogrula
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose WebAPK-Studio/builder/build/outputs/apk/debug/builder-debug.apk
+          cp WebAPK-Studio/builder/build/outputs/apk/debug/builder-debug.apk WebAPK-Studio-v0.1.1.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WebAPK-Studio-v0.1.1-APK
+          path: WebAPK-Studio-v0.1.1.apk
+          if-no-files-found: error
+          retention-days: 7
