@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'WebAPK-Studio-v0.6-kaynak.zip'
+      - 'WebAPK-Studio-v7-kaynak.zip'
       - '.github/workflows/build.yml'
 permissions:
   contents: read
@@ -23,7 +23,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: unzip -q WebAPK-Studio-v0.5-kaynak.zip
+      - run: unzip -q WebAPK-Studio-v7-kaynak.zip
       - name: Sablonu derle
         working-directory: WebAPK-Studio
         run: gradle :template:assembleRelease --no-daemon
@@ -95,7 +95,7 @@ jobs:
       - name: APK imzasini dogrula
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose WebAPK-Studio/builder/build/outputs/apk/debug/builder-debug.apk
-          cp WebAPK-Studio/builder/build/outputs/apk/debug/builder-debug.apk WebAPK-Studio-v0.5.apk
+          cp WebAPK-Studio/builder/build/outputs/apk/debug/builder-debug.apk WebAPK-Studio-v7.apk
       - name: Istege bagli kalici yayin imzasi
         env:
           KEY_B64: ${{ secrets.WEBAPK_KEYSTORE_BASE64 }}
@@ -109,12 +109,12 @@ jobs:
           trap 'rm -f "$KEY_FILE"' EXIT
           printf '%s' "$KEY_B64" | base64 -d > "$KEY_FILE"
           TOOL="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          "$TOOL" sign --ks "$KEY_FILE" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out /tmp/webapk-release.apk WebAPK-Studio-v0.5.apk
+          "$TOOL" sign --ks "$KEY_FILE" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out /tmp/webapk-release.apk WebAPK-Studio-v7.apk
           "$TOOL" verify --verbose /tmp/webapk-release.apk
-          mv /tmp/webapk-release.apk WebAPK-Studio-v0.5.apk
+          mv /tmp/webapk-release.apk WebAPK-Studio-v7.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: WebAPK-Studio-v0.5-APK
-          path: WebAPK-Studio-v0.5.apk
+          name: WebAPK-Studio-v7-APK
+          path: WebAPK-Studio-v7.apk
           if-no-files-found: error
           retention-days: 7
