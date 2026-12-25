@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'WebAPK-Studio-v0.5-kaynak.zip'
+      - 'WebAPK-Studio-v0.6-kaynak.zip'
       - '.github/workflows/build.yml'
 permissions:
   contents: read
